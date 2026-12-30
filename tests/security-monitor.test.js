@@ -104,6 +104,23 @@ test('Node security releases, new official notices and EOL supplement the core D
   assert.throws(() => inspectNode(data, '22.23.4', now));
 });
 
+test('Node RSS accepts namespaced and plain items including out-of-band notices', () => {
+  const data = nodeData();
+  const extra = '<item xmlns:dc="http://purl.org/dc/elements/1.1/"><title><![CDATA[Node.js fixes a critical vulnerability]]></title><link>https://nodejs.org/en/blog/vulnerability/out-of-band</link><pubDate>Thu, 22 Oct 2026 00:00:00 GMT</pubDate></item>';
+  data.feed = data.feed.replace('</channel>', extra + '</channel>');
+  const result = inspectNode(data, '22.23.4', now);
+  assert.equal(result.updates.length, 1);
+  assert.equal(result.updates[0].title, 'Node.js fixes a critical vulnerability');
+  assert.equal(result.updates[0].kind, 'official-notice');
+  for (const broken of [
+    data.feed.replace('</rss>', ''),
+    data.feed.replace('</item></channel>', '</channel>'),
+    data.feed.replace('<pubDate>Thu, 22 Oct 2026 00:00:00 GMT</pubDate>', ''),
+  ]) {
+    assert.throws(() => inspectNode({ ...data, feed: broken }, '22.23.4', now));
+  }
+});
+
 for (const scenario of ['clean', 'findings', 'failure']) {
   test(`public output and summary do not disclose diagnostics: ${scenario}`, async () => {
     const dir = await mkdtemp(resolve(tmpdir(), 'monitor-output-test-'));

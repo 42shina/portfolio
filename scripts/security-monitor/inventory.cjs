@@ -46,14 +46,23 @@ function inspectNode(data, version, now = new Date()) {
   if (now >= new Date(`${schedule.end}T00:00:00Z`)) updates.push({ kind: 'end-of-life', date: schedule.end });
   // Core DB updates can lag releases. Also watch official pre-announcements.
   // This is a conservative review signal, not a claim that this branch is affected.
-  const items = [...data.feed.matchAll(/<item>([\s\S]*?)<\/item>/g)];
-  if (!items.length) throw new Error('Invalid Node security RSS');
+  // RSS item tags may carry namespace declarations. Treat a missing or
+  // incomplete item as a monitoring error, including a truncated feed.
+  const feed = data.feed;
+  const itemStart = /<item(?:\s+[^<>]*?)?>/g;
+  if (typeof feed !== 'string' || !/<rss(?:\s+[^<>]*?)?>\s*<channel(?:\s+[^<>]*?)?>/.test(feed)
+      || !/<\/channel>\s*<\/rss>\s*$/.test(feed)) throw new Error('Invalid Node security RSS');
+  const items = [...feed.matchAll(/<item(?:\s+[^<>]*?)?>([\s\S]*?)<\/item>/g)];
+  if (!items.length || items.length !== [...feed.matchAll(itemStart)].length
+      || items.length !== [...feed.matchAll(/<\/item>/g)].length) throw new Error('Invalid Node security RSS');
   for (const [, item] of items) {
-    const title = item.match(/<title>([\s\S]*?)<\/title>/)?.[1];
+    const title = item.match(/<title>([\s\S]*?)<\/title>/)?.[1]?.replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, '$1').trim();
     const date = new Date(item.match(/<pubDate>([^<]+)<\/pubDate>/)?.[1]);
     const link = item.match(/<link>([^<]+)<\/link>/)?.[1];
     if (!title || !Number.isFinite(date.getTime()) || !link?.startsWith('https://nodejs.org/')) throw new Error('Invalid Node security RSS item');
-    if (/security release/i.test(title) && date.toISOString().slice(0, 10) > security[0].date && now - date < 30 * 86400000 && date <= now) updates.push({ kind: 'official-notice', title, link });
+    // This is the dedicated vulnerability feed. A recent entry can be an
+    // out-of-band release not marked security in dist/index.json.
+    if (date.toISOString().slice(0, 10) > security[0].date && now - date < 30 * 86400000 && date <= now) updates.push({ kind: 'official-notice', title, link });
   }
   return { findings, updates };
 }
