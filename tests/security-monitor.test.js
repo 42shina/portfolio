@@ -37,14 +37,14 @@ test('unexpected audit responses are monitoring errors, not empty findings', () 
 });
 
 test('the scanned image must match .node-version, Dockerfile and npm pin', () => {
-  const from = 'FROM node:26.13.1-trixie-slim\n';
-  const inventory = { nodeVersion: '26.13.1', npmVersion: '12.2.1', packages: [{ name: 'npm', version: '12.2.1' }] };
-  validateToolchain('26.13.1', '12.2.1', from, inventory);
+  const from = 'FROM node:26.15.0-trixie-slim\n';
+  const inventory = { nodeVersion: '26.15.0', npmVersion: '12.2.1', packages: [{ name: 'npm', version: '12.2.1' }] };
+  validateToolchain('26.15.0', '12.2.1', from, inventory);
   for (const change of [{ nodeVersion: '22.23.4' }, { npmVersion: '11.20.0' }, { packages: [] }]) {
-    assert.throws(() => validateToolchain('26.13.1', '12.2.1', from, { ...inventory, ...change }));
+    assert.throws(() => validateToolchain('26.15.0', '12.2.1', from, { ...inventory, ...change }));
   }
-  for (const image of ['26-slim', '26.13.1-bookworm-slim', '26.13.1-alpine', '26.13.0-trixie-slim']) {
-    assert.throws(() => validateToolchain('26.13.1', '12.2.1', `FROM node:${image}\n`, inventory));
+  for (const image of ['26-slim', '26.15.0-bookworm-slim', '26.15.0-alpine', '26.14.0-trixie-slim']) {
+    assert.throws(() => validateToolchain('26.15.0', '12.2.1', `FROM node:${image}\n`, inventory));
   }
 });
 
